@@ -15,7 +15,8 @@ A parallel Monte Carlo search for low-energy protein folds in the 2D HP model, w
     1. Start from a straight chain. 
     2. Make a random *pull move* 
     3. Keep the new fold if its energy is lower
-    4. Repeat for N **steps** and remember the best fold (lowest energy) seen.
+    4. Keep the new fold if its energy is lower, or sometimes if it is higher (Metropolis rule at a fixed temperature of 0.5)
+    5. Repeat for N **steps** and remember the best fold (lowest energy) seen.
 
 The steps inside one search depend on each other, but **different searches are independent**. That is where the parallelism is: we run 128 searches per protein and spread them over threads and/or processes. Each search's random seed depends only on its protein and search number, never on the thread or rank, so **every version must find exactly the same best energies as the sequential version**. The job scripts check this automatically.
 
@@ -218,6 +219,44 @@ Made by `scripts/collect_results.sh`.
 `summary.csv` has the per-run columns:
 `version, ranks, threads, cores, proteins, searches, steps, rep, total_s, moves_s, energy_s, comm_s, imbalance, verified, moves_per_sec, file`.
 
+*Compile and Run on Any Machine (Command Line)*
+
+### Prerequisites
+- `gcc` with OpenMP support (`-fopenmp`)
+- An MPI implementation (OpenMPI or MPICH) providing `mpicc` and `mpirun`
+
+### Compile (from the project folder)
+
+```bash
+mkdir -p bin
+gcc   -g -Wall -O2          -o bin/sequential src/sequential.c src/folding.c -lm
+gcc   -g -Wall -O2 -fopenmp -o bin/openmp     src/openmp.c     src/folding.c -lm
+mpicc -g -Wall -O2          -o bin/mpi        src/mpi.c        src/folding.c -lm
+mpicc -g -Wall -O2 -fopenmp -o bin/hybrid     src/hybrid.c     src/folding.c -lm
+```
+
+### Run (from the project folder, since data paths are relative)
+
+Thread counts are **command-line arguments**. The protein file is optional and defaults to `data/proteins.txt`.
+
+| Version | Usage |
+|---------|-------|
+| Sequential | `./bin/sequential <#searches> <#steps> [protein file]` |
+| OpenMP | `./bin/openmp <#threads> <#searches> <#steps> [protein file]` |
+| MPI | `mpirun -n <#procs> ./bin/mpi <#searches> <#steps> [protein file]` |
+| Hybrid | `mpirun -n <#procs> ./bin/hybrid <#threads> <#searches> <#steps> [protein file]` |
+
+### Quick sanity test (finishes in seconds to a minute)
+
+```bash
+./bin/sequential 8 2000 data/proteins_known.txt
+./bin/openmp 4 8 2000 data/proteins_known.txt
+mpirun -n 4 ./bin/mpi 8 2000 data/proteins_known.txt
+mpirun -n 2 ./bin/hybrid 2 8 2000 data/proteins_known.txt
+```
+
+Expected output: a table with columns `Name Len Best_E Known_E Valid Time(s)` (MPI and hybrid add `Rank`), then total time, a time breakdown, and a final line `Verification: PASSED`. **`Best_E` must be identical across all four versions** for the same `#searches` and `#steps`.
+
 **References**:
 ===============
 [1] C. Thachuk, A. Shmygelska, and H. H. Hoos, “A replica exchange Monte Carlo algorithm for
@@ -233,8 +272,19 @@ Made by `scripts/collect_results.sh`.
 [4] OpenMP Architecture Review Board, “OpenMP Application Programming Interface,
     Version 6.0,” Nov. 2024. https://www.openmp.org/wp-content/uploads/OpenMP-
     API-Specification-6-0.pdf
+    
+[5] N. Lesh, M. Mitzenmacher, and S. Whitesides, "A complete and effective move set for simplified protein folding," in *Proc. 7th Annual Int. Conf. on Research in Computational Molecular Biology (RECOMB '03)*, 
+Berlin, Germany, 2003, pp. 188-195. https://www.merl.com/publications/docs/TR2003-03.pdf
 
 **AI Usage Acknowledgements**:
 =============================
-In line with the project's AI use scale, generative AI tools were used at various levels throughout the project.
-Specific AI usages and their corresponding levels are documented in the header comments of the respective files.
+In line with the project's AI use scale, generative AI tools were used at various levels throughout the project. The tool used was **Claude** (Anthropic). Specific AI usages and their corresponding levels are documented in the header comments of the respective files and summarized below.
+
+| File | Author | Level | AI Usage |
+|------|--------|-------|----------|
+| `src/folding.c` | James Strickert | 4 (co-writer) | Turned our Monte Carlo search logic (`fold_protein`) and pull move logic into pseudocode. |
+| `src/sequential.c` | James Strickert | 4 (co-writer) | Assisted in writing the sequential part of our code. |
+| `src/openmp.c` | James Strickert | 4 (co-writer) | Turned our parallel algorithm design into pseudocode. |
+| `src/mpi.c` | Srinath Shankar | 4 (co-writer) | Turned our parallel algorithm design into pseudocode. |
+| `src/hybrid.c` | Srinath Shankar | 4 (co-writer) | Turned our parallel algorithm design into pseudocode. |
+| `scripts/pfold_seq.sb`, `scripts/pfold_par.sb`, `scripts/collect_results.sh` | Srida Kalidindi | 3 | Used to brainstorm ways to efficiently run our program and to learn about `grep` and `awk`. |
