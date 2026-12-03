@@ -96,6 +96,28 @@ R20_1  PHHPHHHHHPPHHPHPHPPH   0
 
 *Rules:* the file is sorted by length (so the MPI round-robin split spreads the work evenly), at most 64 proteins are read, and **no comment or blank header lines are allowed**: the parser treats every line as a protein.
 
+*Main Functions*
+
+### `src/folding.c` (shared by every version)
+
+| Function | Description |
+|----------|-------------|
+| `FoldResult fold_protein(const Protein *p, int num_steps, unsigned int seed)` | Runs **one Monte Carlo search**. Starts from a straight chain, proposes a pull move each step, accepts it with the Metropolis rule, and returns the best fold, its energy, and the time spent in moves and energy calculation. The `seed` makes each search reproducible. |
+| `int compute_energy(const Protein *p, const int *coords)` | Returns `-(H-H contacts)`: counts pairs of H residues that touch on the grid but are not neighbors in the chain. |
+| `int check_fold(const Protein *p, const int *coords)` | Validity check. Returns 1 if the chain is connected and no two residues share a square, otherwise 0. |
+| `int parse_proteins(const char *filename, Protein *proteins, int max_proteins)` | Reads `name sequence best_known_energy` lines and returns how many proteins were read (0 if the file cannot be opened). |
+| `static int pullMove(const int *cur, int *trial, int n, unsigned int *seed)` | Tries one random pull move (Lesh et al. 2003). Picks a residue and a direction, moves the residue to a free corner, and pulls the following residues behind it. Chain ends move two squares. Always keeps the chain connected and self-avoiding. Returns 0 if the random choice was blocked. |
+| `static int isOccupied(...)`, `static int isAdjacent(...)`, `static double getTime(void)` | Helpers: grid-square occupancy test, edge-sharing test, wall-clock timer. |
+
+### Program entry points (`main`)
+
+| File | What `main` does |
+|------|------------------|
+| `sequential.c` | Runs every search of every protein in order, keeps the lowest energy per protein (lowest search number on a tie), verifies it, prints the table and timings. |
+| `openmp.c` | Same, but the search loop is `#pragma omp parallel for`; a `critical` section keeps the best result with the same tie-break as sequential. |
+| `mpi.c` | Rank 0 reads and broadcasts the proteins (`MPI_Bcast`). Rank *r* folds proteins *r, r+nprocs, ...*. Results are combined with `MPI_Reduce` (`MPI_MIN` for energy/valid, `MPI_MAX` for time) and load balance is gathered with `MPI_Gather`. |
+| `hybrid.c` | Same as `mpi.c`, with the OpenMP search loop inside each rank. Uses `MPI_THREAD_FUNNELED` because only the main thread calls MPI. |
+
 **Running the Program**:
 ========================
 
