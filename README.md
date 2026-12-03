@@ -219,13 +219,15 @@ Made by `scripts/collect_results.sh`.
 `summary.csv` has the per-run columns:
 `version, ranks, threads, cores, proteins, searches, steps, rep, total_s, moves_s, energy_s, comm_s, imbalance, verified, moves_per_sec, file`.
 
-*Compile and Run on Any Machine (Command Line)*
 
-### Prerequisites
+*To Compile and Run on Any Machine (Command Line):*
+
+**Prerequisites**
+
 - `gcc` with OpenMP support (`-fopenmp`)
 - An MPI implementation (OpenMPI or MPICH) providing `mpicc` and `mpirun`
 
-### Compile (from the project folder)
+**Compile (from the project folder)**
 
 ```bash
 mkdir -p bin
@@ -235,7 +237,7 @@ mpicc -g -Wall -O2          -o bin/mpi        src/mpi.c        src/folding.c -lm
 mpicc -g -Wall -O2 -fopenmp -o bin/hybrid     src/hybrid.c     src/folding.c -lm
 ```
 
-### Run (from the project folder, since data paths are relative)
+**Run (from the project folder, since data paths are relative)**
 
 Thread counts are **command-line arguments**. The protein file is optional and defaults to `data/proteins.txt`.
 
@@ -246,7 +248,7 @@ Thread counts are **command-line arguments**. The protein file is optional and d
 | MPI | `mpirun -n <#procs> ./bin/mpi <#searches> <#steps> [protein file]` |
 | Hybrid | `mpirun -n <#procs> ./bin/hybrid <#threads> <#searches> <#steps> [protein file]` |
 
-### Quick sanity test (finishes in seconds to a minute)
+**sample test**
 
 ```bash
 ./bin/sequential 8 2000 data/proteins_known.txt
