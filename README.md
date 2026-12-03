@@ -40,7 +40,6 @@ The steps inside one search depend on each other, but **different searches are i
 ```text
 IT388_Group_Project/
 ├── README.md
-├── NOTES.md
 ├── src/
 │   ├── folding.h
 │   ├── folding.c
