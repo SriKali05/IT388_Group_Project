@@ -220,7 +220,8 @@ Made by `scripts/collect_results.sh`.
 `version, ranks, threads, cores, proteins, searches, steps, rep, total_s, moves_s, energy_s, comm_s, imbalance, verified, moves_per_sec, file`.
 
 
-*To Compile and Run on Any Machine (Command Line):*
+**To Compile and Run on Any Machine (Command Line):**
+======================================================
 
 **Prerequisites**
 
